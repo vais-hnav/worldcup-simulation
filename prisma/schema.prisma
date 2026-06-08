@@ -1,0 +1,124 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model UserSession {
+  id          String       @id @default(cuid())
+  username    String
+  sessionKey  String       @unique
+  createdAt   DateTime     @default(now())
+  lastSeenAt  DateTime     @updatedAt
+  roomPlayers RoomPlayer[]
+}
+
+model Room {
+  id          String        @id @default(cuid())
+  roomCode    String        @unique
+  settings    Json
+  currentPhase String       @default("lobby")
+  hostId      String?
+  guestId     String?
+  draftState  Json?
+  matchResult MatchResult?
+  players     RoomPlayer[]
+  picks       DraftPick[]
+  createdAt   DateTime      @default(now())
+  expiresAt   DateTime
+}
+
+model RoomPlayer {
+  id            String       @id @default(cuid())
+  roomId        String
+  sessionId     String?
+  username      String
+  role          String
+  connected     Boolean      @default(true)
+  ready         Boolean      @default(false)
+  draftComplete Boolean      @default(false)
+  joinedAt      DateTime     @default(now())
+  room          Room         @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  session       UserSession? @relation(fields: [sessionId], references: [id])
+  picks         DraftPick[]
+
+  @@unique([roomId, username])
+}
+
+model DraftPick {
+  id           String     @id @default(cuid())
+  roomId       String
+  roomPlayerId String
+  playerId     String
+  slotId       String
+  fit          Float
+  pickedAt     DateTime   @default(now())
+  room         Room       @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  roomPlayer   RoomPlayer @relation(fields: [roomPlayerId], references: [id], onDelete: Cascade)
+  player       Player     @relation(fields: [playerId], references: [id])
+
+  @@unique([roomPlayerId, playerId])
+  @@unique([roomPlayerId, slotId])
+}
+
+model MatchResult {
+  id        String   @id @default(cuid())
+  roomId    String   @unique
+  payload   Json
+  createdAt DateTime @default(now())
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+}
+
+model Country {
+  id             String            @id
+  name           String
+  code           String            @unique
+  flagEmoji      String
+  confederation  String
+  primaryColor   String
+  secondaryColor String
+  squads         TournamentSquad[]
+  players        Player[]
+}
+
+model TournamentSquad {
+  id           String   @id
+  countryId    String
+  year         Int
+  displayName  String
+  strengthTier Int
+  country      Country  @relation(fields: [countryId], references: [id], onDelete: Cascade)
+  players      Player[]
+
+  @@unique([countryId, year])
+}
+
+model Player {
+  id                String          @id
+  name              String
+  countryCode       String
+  squadId           String
+  year              Int
+  positions         String[]
+  preferredPosition String
+  rating            Int
+  attack            Int
+  midfield          Int
+  defense           Int
+  goalkeeper        Int
+  pace              Int
+  technique         Int
+  physical          Int
+  mentality         Int
+  starPower         Int
+  foot              String
+  shirtNumber       Int
+  country           Country         @relation(fields: [countryCode], references: [code], onDelete: Cascade)
+  squad             TournamentSquad @relation(fields: [squadId], references: [id], onDelete: Cascade)
+  picks             DraftPick[]
+
+  @@index([countryCode, year])
+}

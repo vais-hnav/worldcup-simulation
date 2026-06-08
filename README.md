@@ -1,36 +1,123 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# World XI Clash
 
-## Getting Started
+World XI Clash is an original football draft simulator inspired by the broad roll-and-draft idea of historic national-team games. It does not copy the code, UI, logos, ratings, assets, or database from any original site. The included demo data uses fictionalized player names and invented ratings.
 
-First, run the development server:
+## Stack
+
+- Next.js 15 App Router, React, TypeScript strict mode
+- Tailwind CSS 4
+- Framer Motion
+- Socket.IO realtime rooms
+- Zustand guest session persistence
+- PostgreSQL-ready Prisma schema
+- Node test runner via `tsx`
+- pnpm
+
+## Features
+
+- Landing page with stadium, pitch, flags, trophy silhouette, dice, and neon scoreboard
+- Solo Draft with a four-match cup-run simulation
+- Local Demo Mode for two players drafting sequentially in one browser
+- Friend 1v1 rooms with short room codes, reconnect by username, lobby readiness, independent drafts, hidden opponent picks, skips, and match start
+- Draft modes: Classic, Memory, Draft Duel
+- Formations: 4-3-3, 4-4-2, 4-2-3-1, 3-5-2, 5-3-2, 4-2-4
+- Result screen with score, xG, possession, cards, MVP, pitch XIs, share/copy, rematch, and downloadable poster card
+
+## Setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
+cp .env.example .env
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The default `pnpm dev` command starts a custom Next.js server with Socket.IO attached. `pnpm dev:next` runs plain `next dev`, which is useful for UI-only work but does not provide realtime rooms.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Environment
 
-## Learn More
+```bash
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/world_xi_clash?schema=public"
+NEXT_PUBLIC_SOCKET_URL="http://localhost:3000"
+PORT=3000
+```
 
-To learn more about Next.js, take a look at the following resources:
+`DATABASE_URL` is only required for Prisma migration/seed work. The playable demo uses the static dataset in `lib/data/demo-data.ts`, so the app can run before a database exists.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Database
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+pnpm db:generate
+pnpm db:migrate
+pnpm db:seed
+```
 
-## Deploy on Vercel
+Models are defined in `prisma/schema.prisma`:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- `UserSession`
+- `Room`
+- `RoomPlayer`
+- `DraftPick`
+- `MatchResult`
+- `Country`
+- `TournamentSquad`
+- `Player`
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Expanding The Player Database
+
+The demo source of truth is `lib/data/demo-data.ts`. To expand later:
+
+1. Add countries to `countries`.
+2. Add one or more `TournamentSquad` entries or adapt the current squad builder.
+3. Add players with ratings and positions.
+4. Run `pnpm db:seed` to upsert the data into PostgreSQL.
+
+A CSV/JSON import can be added by mapping rows into the existing `Player`, `Country`, and `TournamentSquad` shapes. Keep ratings original to your game; do not import proprietary ratings/databases.
+
+## Simulation Formula
+
+The engine lives in `lib/game`.
+
+- `formations.ts`: formation slots, unit counts, and position compatibility
+- `draft.ts`: roll, pick, skip, CPU draft, and lineup building
+- `ratings.ts`: team strength buckets
+- `simulation.ts`: deterministic match simulation with seed support
+
+Team strength calculates:
+
+- `attackScore`: forwards plus attacking midfield influence
+- `midfieldScore`: midfield average with formation control modifier
+- `defenseScore`: defenders plus midfield cover and goalkeeper contribution
+- `chemistryScore`: same country/year bonuses, fit average, and full-XI coverage
+- `overall`: weighted combination of adjusted ratings, unit scores, chemistry, and star-player bonus
+
+Match xG is based on attack versus opponent defense, midfield control, chemistry, and controlled variance. Goals use a Poisson-like converter with clamps to keep most scores plausible while still allowing rare blowouts such as 7-0. Knockout draws can go to penalties.
+
+## Tests
+
+```bash
+pnpm test
+pnpm exec tsc --noEmit
+pnpm exec eslint
+pnpm exec next build
+```
+
+Current unit tests cover formation size, goalkeeper-only rules, flexible position penalties, deterministic simulation, and strength buckets.
+
+## Deployment Notes
+
+For realtime 1v1, deploy the custom Node server (`pnpm start`) to Railway, Render, Fly.io, or another Node host that supports persistent WebSocket connections.
+
+Vercel serverless deployments are fine for the UI and API routes, but Socket.IO rooms should run on a persistent Node backend. If you split frontend and backend, set `NEXT_PUBLIC_SOCKET_URL` to the Socket.IO server origin.
+
+Rooms are currently in-memory for guest-session MVP speed. For production persistence across restarts or multiple instances, store room state in PostgreSQL/Redis and use the Prisma models already included here.
+
+## Preview Descriptions
+
+Screenshots were not captured because the dedicated in-app browser automation tool was unavailable in this session. The verified live pages render as:
+
+- Landing: dark stadium gradient, animated flag tiles on a full pitch, trophy silhouette, neon 7-0 scoreboard, and Create/Join/Solo buttons.
+- Solo Draft: left control rail with mode/formation settings, central pitch XI, dice roll panel, squad cards, and skip counter.
+- Room Lobby: large room code, copy-link action, host/guest readiness panels, formation/mode settings.
+- Result: poster-style score card with MVP, team overalls, stats, timeline, pitch XIs, share/copy/download/rematch actions.
