@@ -14,9 +14,9 @@ describe("draft rerolls and pick safety", () => {
     assert.equal(createDraftState("4-3-3", "memory").rerollsRemaining, 1);
   });
 
-  it("rerolls within the same tournament year but changes nation", () => {
-    const squad = squads.find((item) => item.id === "fra-2018");
-    const country = getCountry("FRA");
+  it("rerolls within the same nation but changes tournament year", () => {
+    const squad = squads.find((item) => item.id === "bra-2002");
+    const country = getCountry("BRA");
 
     assert.ok(squad);
     assert.ok(country);
@@ -31,16 +31,27 @@ describe("draft rerolls and pick safety", () => {
         rolledAt: new Date().toISOString(),
       },
     };
-    const next = rerollCurrentSquad(state, "same-year", () => 0);
+    const next = rerollCurrentSquad(state, "same-nation", () => 0);
 
     assert.equal(next.rerollsRemaining, 0);
-    assert.equal(next.currentRoll?.squad.year, 2018);
-    assert.notEqual(next.currentRoll?.country.code, "FRA");
+    assert.equal(next.currentRoll?.country.code, "BRA");
+    assert.notEqual(next.currentRoll?.squad.year, 2002);
   });
 
   it("rejects a goalkeeper after the goalkeeper slot is already filled", () => {
-    const withGoalkeeper = makeDraftPick(createDraftState("4-3-3"), "bra-2002-01", "gk").state;
+    const squad = squads.find((item) => item.id === "bra-2002");
 
-    assert.throws(() => makeDraftPick(withGoalkeeper, "bra-2002-12"), /No compatible open slot/);
+    assert.ok(squad);
+
+    const goalkeepers = getSquadPlayers(squad.id).filter((player) => player.positions.includes("GK"));
+
+    assert.ok(goalkeepers.length >= 2);
+
+    const withGoalkeeper = makeDraftPick(createDraftState("4-3-3"), goalkeepers[0].id, "gk").state;
+
+    assert.throws(
+      () => makeDraftPick(withGoalkeeper, goalkeepers[1].id),
+      /No compatible open slot/,
+    );
   });
 });

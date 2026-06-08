@@ -1,16 +1,4 @@
-export type CountryCode =
-  | "BRA"
-  | "ARG"
-  | "FRA"
-  | "GER"
-  | "ESP"
-  | "POR"
-  | "ENG"
-  | "NED"
-  | "ITA"
-  | "CRO"
-  | "URU"
-  | "JPN";
+export type CountryCode = string;
 
 export type Confederation =
   | "CONMEBOL"
@@ -44,7 +32,7 @@ export type FormationId =
   | "4-2-4";
 
 export type DraftMode = "classic" | "memory" | "duel";
-export type RerollMode = "any" | "same-year";
+export type RerollMode = "any" | "same-nation";
 export type MatchMode = "friendly-final" | "mini-cup";
 export type CurrentPhase = "lobby" | "draft" | "match" | "results";
 

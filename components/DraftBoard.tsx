@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import { RotateCcw, Shuffle } from "lucide-react";
-import { canRerollSameTournament, getOpenSlots } from "@/lib/game/draft";
+import { canRerollSameNation, getOpenSlots } from "@/lib/game/draft";
 import { getFormation } from "@/lib/game/formations";
 import type { RerollMode } from "@/lib/game/types";
 import type { DraftState } from "@/lib/game/types";
@@ -37,7 +37,7 @@ export function DraftBoard({
   const formation = getFormation(draftState.formationId);
   const pickedIds = [...draftState.picks.map((pick) => pick.playerId), ...disabledPlayerIds];
   const canUseReroll = !disabled && !draftState.completed && Boolean(draftState.currentRoll) && draftState.rerollsRemaining > 0;
-  const sameTournamentAvailable = canRerollSameTournament(draftState);
+  const sameNationAvailable = canRerollSameNation(draftState);
 
   return (
     <div className="grid gap-5 xl:grid-cols-[420px_1fr]">
@@ -98,13 +98,13 @@ export function DraftBoard({
             </button>
             <button
               className="inline-flex items-center gap-2 rounded-lg border border-white/14 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={!canUseReroll || !sameTournamentAvailable}
-              onClick={() => onReroll("same-year")}
-              title={sameTournamentAvailable ? "Same tournament year, different nation" : "No other nation for this year"}
+              disabled={!canUseReroll || !sameNationAvailable}
+              onClick={() => onReroll("same-nation")}
+              title={sameNationAvailable ? "Same nation, different World Cup year" : "No other year for this nation"}
               type="button"
             >
               <RotateCcw aria-hidden className="h-4 w-4" />
-              Same year
+              Same nation
             </button>
           </div>
         </div>

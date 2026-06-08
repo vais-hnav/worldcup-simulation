@@ -35,9 +35,10 @@ export function getOpenSlots(state: DraftState) {
 export function rollSquad(
   excludedPlayerIds: string[] = [],
   random: RandomSource = Math.random,
-  filters: { year?: number; excludeCountryCode?: CountryCode; excludeSquadId?: string } = {},
+  filters: { countryCode?: CountryCode; year?: number; excludeCountryCode?: CountryCode; excludeSquadId?: string } = {},
 ): RolledSquad {
   const candidateSquads = squads.filter((squad) => {
+    if (filters.countryCode && squad.countryCode !== filters.countryCode) return false;
     if (filters.year && squad.year !== filters.year) return false;
     if (filters.excludeCountryCode && squad.countryCode === filters.excludeCountryCode) return false;
     if (filters.excludeSquadId && squad.id === filters.excludeSquadId) return false;
@@ -59,13 +60,13 @@ export function rollSquad(
   };
 }
 
-export function canRerollSameTournament(state: DraftState) {
+export function canRerollSameNation(state: DraftState) {
   if (!state.currentRoll) {
     return false;
   }
 
   return squads.some(
-    (squad) => squad.year === state.currentRoll?.squad.year && squad.countryCode !== state.currentRoll.country.code,
+    (squad) => squad.countryCode === state.currentRoll?.country.code && squad.year !== state.currentRoll.squad.year,
   );
 }
 
@@ -82,18 +83,18 @@ export function rerollCurrentSquad(
     throw new Error("No rerolls remaining.");
   }
 
-  if (mode === "same-year" && !canRerollSameTournament(state)) {
-    throw new Error("No other nation is available for this tournament year.");
+  if (mode === "same-nation" && !canRerollSameNation(state)) {
+    throw new Error("No other World Cup year is available for this nation.");
   }
 
   const taken = state.picks.map((pick) => pick.playerId);
   const currentRoll = rollSquad(
     taken,
     random,
-    mode === "same-year"
+    mode === "same-nation"
       ? {
-          year: state.currentRoll.squad.year,
-          excludeCountryCode: state.currentRoll.country.code,
+          countryCode: state.currentRoll.country.code,
+          excludeSquadId: state.currentRoll.squadId,
         }
       : { excludeSquadId: state.currentRoll.squadId },
   );

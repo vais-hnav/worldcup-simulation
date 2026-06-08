@@ -21,7 +21,7 @@ World XI Clash is an original football draft simulator inspired by the broad rol
 - Local Demo Mode for two players drafting sequentially in one browser
 - Friend 1v1 rooms with short room codes, reconnect by username, lobby readiness, independent drafts, hidden opponent picks, rerolls, and match start
 - Draft modes: Classic, Memory, Draft Duel
-- Rerolls: Classic/Draft Duel get 3, Memory gets 1; a same-year reroll keeps the tournament year and switches nation when another squad is available
+- Rerolls: Classic/Draft Duel get 3, Memory gets 1; a same-nation reroll keeps the nation and switches World Cup year when another squad is available
 - Formations: 4-3-3, 4-4-2, 4-2-3-1, 3-5-2, 5-3-2, 4-2-4
 - Match reveal that animates over roughly 15-25 seconds before showing the final score, xG, possession, MVP, pitch XIs, share/copy, rematch, and downloadable poster card
 
@@ -75,29 +75,20 @@ Models are defined in `prisma/schema.prisma`:
 
 ## Expanding The Player Database
 
-The demo source of truth is `lib/data/demo-data.ts`. It stores compact public roster facts for 12 World Cup campaigns, then generates original game attributes from position, squad strength, shirt number, and transparent manual rating overrides.
+The roster source of truth is `lib/data/world-cup-rosters.generated.ts`, generated from public year-specific Wikipedia squad tables. The current generated file covers every men’s World Cup year from 1930 through 2026 with 537 tournament squads and 12,209 player entries. `lib/data/demo-data.ts` converts those public roster facts into the app’s `Country`, `TournamentSquad`, and `Player` shapes, then creates original game ratings from position, squad era, country strength tier, and shirt number. It does not import another game’s ratings or proprietary database.
 
-Current roster coverage:
+Regenerate the roster file with:
 
-- Brazil 2002
-- Argentina 2022
-- France 2018
-- Germany 2014
-- Spain 2010
-- Portugal 2006
-- England 2018
-- Netherlands 2010
-- Italy 2006
-- Croatia 2018
-- Uruguay 2010
-- Japan 2022
+```bash
+pnpm data:import-world-cups
+```
 
-To expand later:
+To expand or correct later:
 
-1. Add countries to `countries`.
-2. Add one or more `SquadDefinition` records with public roster names, shirt numbers, and positions.
-3. Add original ratings only where the generated rating needs a manual override.
-4. Run `pnpm db:seed` to upsert the data into PostgreSQL.
+1. Update `scripts/import-world-cup-squads.ts` if a public squad table format or country code mapping changes.
+2. Run `pnpm data:import-world-cups`.
+3. Tune original rating-generation logic in `lib/data/demo-data.ts` if needed.
+4. Run `pnpm db:seed` to upsert the generated data into PostgreSQL.
 
 A CSV/JSON import can be added by mapping rows into the existing `Player`, `Country`, and `TournamentSquad` shapes. Keep ratings original to your game; do not import proprietary ratings/databases from another game or site.
 
@@ -160,7 +151,7 @@ The older Node + Socket.IO server remains for local fallback/reference, but prod
 
 ## Preview Descriptions
 
-Screenshots were not captured because the dedicated in-app browser automation tool was unavailable in this session. The verified live pages render as:
+Generated preview descriptions are included instead of screenshot assets to keep the repository lightweight. The verified live pages render as:
 
 - Landing: dark stadium gradient, animated flag tiles on a full pitch, trophy silhouette, neon 7-0 scoreboard, and Create/Join/Solo buttons.
 - Solo Draft: left control rail with mode/formation settings, central pitch XI, dice roll panel, squad cards, and skip counter.

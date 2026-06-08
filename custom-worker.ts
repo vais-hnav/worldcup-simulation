@@ -29,6 +29,10 @@ type CreatePayload = {
   settings?: Partial<RoomSettings>;
 };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 const defaultSettings: RoomSettings = {
   formationId: "4-3-3",
   draftMode: "classic",
@@ -419,7 +423,22 @@ export class RoomDurableObject extends DurableObject<Env> {
 
 async function createRealtimeRoom(request: Request, env: Env) {
   let lastError = "Could not create room.";
-  const payload = (await request.json()) as CreatePayload;
+  let rawPayload: unknown;
+
+  try {
+    rawPayload = await request.json();
+  } catch {
+    return Response.json({ ok: false, error: "Room creation requires a JSON body." }, { status: 400 });
+  }
+
+  if (!isRecord(rawPayload) || typeof rawPayload.username !== "string" || !rawPayload.username.trim()) {
+    return Response.json({ ok: false, error: "Enter a display name before creating a room." }, { status: 400 });
+  }
+
+  const payload: CreatePayload = {
+    username: rawPayload.username,
+    settings: isRecord(rawPayload.settings) ? (rawPayload.settings as Partial<RoomSettings>) : undefined,
+  };
 
   for (let attempt = 0; attempt < 8; attempt += 1) {
     const roomCode = generateRoomCode();
