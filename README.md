@@ -1,6 +1,6 @@
 # World XI Clash
 
-World XI Clash is an original football draft simulator inspired by the broad roll-and-draft idea of historic national-team games. It does not copy the code, UI, logos, ratings, assets, or database from any original site. The included demo data uses fictionalized player names and invented ratings.
+World XI Clash is an original football draft simulator inspired by the broad roll-and-draft idea of historic national-team games. It does not copy the code, UI, logos, ratings, assets, or proprietary database from any original site. The included data uses real public World Cup squad roster names with original game ratings and attributes.
 
 ## Stack
 
@@ -74,14 +74,31 @@ Models are defined in `prisma/schema.prisma`:
 
 ## Expanding The Player Database
 
-The demo source of truth is `lib/data/demo-data.ts`. To expand later:
+The demo source of truth is `lib/data/demo-data.ts`. It stores compact public roster facts for 12 World Cup campaigns, then generates original game attributes from position, squad strength, shirt number, and transparent manual rating overrides.
+
+Current roster coverage:
+
+- Brazil 2002
+- Argentina 2022
+- France 2018
+- Germany 2014
+- Spain 2010
+- Portugal 2006
+- England 2018
+- Netherlands 2010
+- Italy 2006
+- Croatia 2018
+- Uruguay 2010
+- Japan 2022
+
+To expand later:
 
 1. Add countries to `countries`.
-2. Add one or more `TournamentSquad` entries or adapt the current squad builder.
-3. Add players with ratings and positions.
+2. Add one or more `SquadDefinition` records with public roster names, shirt numbers, and positions.
+3. Add original ratings only where the generated rating needs a manual override.
 4. Run `pnpm db:seed` to upsert the data into PostgreSQL.
 
-A CSV/JSON import can be added by mapping rows into the existing `Player`, `Country`, and `TournamentSquad` shapes. Keep ratings original to your game; do not import proprietary ratings/databases.
+A CSV/JSON import can be added by mapping rows into the existing `Player`, `Country`, and `TournamentSquad` shapes. Keep ratings original to your game; do not import proprietary ratings/databases from another game or site.
 
 ## Simulation Formula
 
@@ -111,7 +128,7 @@ pnpm exec eslint
 pnpm exec next build
 ```
 
-Current unit tests cover formation size, goalkeeper-only rules, flexible position penalties, deterministic simulation, and strength buckets.
+Current unit tests cover full squad data size, real-name roster anchors, formation size, goalkeeper-only rules, flexible position penalties, deterministic simulation, and strength buckets.
 
 ## Cloudflare Deployment
 

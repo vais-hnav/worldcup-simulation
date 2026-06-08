@@ -37,8 +37,8 @@ export default function Home() {
               World XI Clash
             </h1>
             <p className="mt-5 max-w-2xl text-lg leading-8 text-slate-200">
-              A premium original 1v1 football draft game. Build an XI from fictionalized historic-style national
-              squads, hide your picks, then let the simulator decide the night.
+              A premium original 1v1 football draft game. Build an XI from real public World Cup squad rosters,
+              hide your picks, then let the simulator decide the night.
             </p>
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
               <HomeAction href="/play/create" icon={<Users aria-hidden className="h-5 w-5" />} label="Create Room" />
