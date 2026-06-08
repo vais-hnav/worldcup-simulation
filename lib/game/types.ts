@@ -44,6 +44,7 @@ export type FormationId =
   | "4-2-4";
 
 export type DraftMode = "classic" | "memory" | "duel";
+export type RerollMode = "any" | "same-year";
 export type MatchMode = "friendly-final" | "mini-cup";
 export type CurrentPhase = "lobby" | "draft" | "match" | "results";
 
@@ -116,7 +117,7 @@ export interface DraftPick {
 export interface DraftState {
   formationId: FormationId;
   picks: DraftPick[];
-  skipsRemaining: number;
+  rerollsRemaining: number;
   currentRoll?: RolledSquad;
   completed: boolean;
 }

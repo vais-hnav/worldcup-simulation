@@ -12,12 +12,12 @@ import {
   createCpuDraft,
   createDraftState,
   makeDraftPick,
+  rerollCurrentSquad,
   rollSquad,
-  skipCurrentRoll,
 } from "@/lib/game/draft";
 import { createSeededRandom } from "@/lib/game/random";
 import { simulateMatch } from "@/lib/game/simulation";
-import type { DraftState, FormationId, MatchResult, TeamLineup } from "@/lib/game/types";
+import type { DraftMode, DraftState, FormationId, MatchResult, RerollMode, TeamLineup } from "@/lib/game/types";
 
 type SoloMode = "solo" | "local";
 
@@ -34,22 +34,24 @@ export default function SoloPage() {
   const [result, setResult] = useState<MatchResult>();
   const [cupResults, setCupResults] = useState<MatchResult[]>([]);
   const [lineups, setLineups] = useState<{ home: TeamLineup; away: TeamLineup }>();
+  const [simulationComplete, setSimulationComplete] = useState(false);
 
   useEffect(() => {
-    resetAll(formationId);
+    resetAll(formationId, memoryMode ? "memory" : "classic");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formationId]);
+  }, [formationId, memoryMode]);
 
   const activeDraftState = mode === "solo" ? soloState : localStates[activeLocalPlayer];
   const activeTitle = mode === "solo" ? "Your XI" : `Player ${activeLocalPlayer + 1} XI`;
 
-  function resetAll(nextFormation = formationId) {
-    setSoloState(createDraftState(nextFormation));
-    setLocalStates([createDraftState(nextFormation), createDraftState(nextFormation)]);
+  function resetAll(nextFormation = formationId, draftMode: DraftMode = memoryMode ? "memory" : "classic") {
+    setSoloState(createDraftState(nextFormation, draftMode));
+    setLocalStates([createDraftState(nextFormation, draftMode), createDraftState(nextFormation, draftMode)]);
     setActiveLocalPlayer(0);
     setResult(undefined);
     setCupResults([]);
     setLineups(undefined);
+    setSimulationComplete(false);
   }
 
   function updateActiveDraft(updater: (state: DraftState) => DraftState) {
@@ -68,7 +70,7 @@ export default function SoloPage() {
   function handleRoll() {
     updateActiveDraft((state) => ({
       ...state,
-      currentRoll: rollSquad(state.picks.map((pick) => pick.playerId)),
+      currentRoll: state.currentRoll ?? rollSquad(state.picks.map((pick) => pick.playerId)),
     }));
   }
 
@@ -84,8 +86,8 @@ export default function SoloPage() {
     });
   }
 
-  function handleSkip() {
-    updateActiveDraft(skipCurrentRoll);
+  function handleReroll(mode: RerollMode) {
+    updateActiveDraft((state) => rerollCurrentSquad(state, mode));
   }
 
   function runSoloCup() {
@@ -105,6 +107,7 @@ export default function SoloPage() {
     setCupResults(matches);
     setResult(matches.at(-1));
     setLineups({ home, away: opponents.at(-1)?.lineup ?? createCpuDraft("Grand final", formationId, random) });
+    setSimulationComplete(false);
   }
 
   function runLocalFinal() {
@@ -114,6 +117,7 @@ export default function SoloPage() {
     setResult(match);
     setCupResults([match]);
     setLineups({ home, away });
+    setSimulationComplete(false);
   }
 
   const canSimulate = useMemo(() => {
@@ -160,13 +164,15 @@ export default function SoloPage() {
           <div className="space-y-5">
             {result ? (
               <>
-                <ResultCard
-                  homeLineup={lineups?.home}
-                  awayLineup={lineups?.away}
-                  onRematch={() => resetAll()}
-                  result={result}
-                />
-                <MatchSimulator result={result} />
+                <MatchSimulator result={result} onRevealComplete={() => setSimulationComplete(true)} />
+                {simulationComplete ? (
+                  <ResultCard
+                    homeLineup={lineups?.home}
+                    awayLineup={lineups?.away}
+                    onRematch={() => resetAll()}
+                    result={result}
+                  />
+                ) : null}
               </>
             ) : (
               <>
@@ -174,8 +180,8 @@ export default function SoloPage() {
                   draftState={activeDraftState}
                   hiddenRatings={memoryMode}
                   onPick={handlePick}
+                  onReroll={handleReroll}
                   onRoll={handleRoll}
-                  onSkip={handleSkip}
                   opponentSlot={
                     mode === "local" ? (
                       <div className="rounded-lg border border-white/12 bg-white/7 p-4 text-sm text-slate-300">
@@ -198,7 +204,7 @@ export default function SoloPage() {
               </>
             )}
 
-            {cupResults.length > 1 ? (
+            {simulationComplete && cupResults.length > 1 ? (
               <section className="glass rounded-lg p-5">
                 <p className="text-xs font-semibold uppercase text-[var(--gold)]">Cup run</p>
                 <div className="mt-3 grid gap-3 md:grid-cols-2">

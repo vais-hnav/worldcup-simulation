@@ -2,20 +2,27 @@ import { countries, getCountry, getPlayer, getSquadPlayers, players, squads } fr
 import { getFormation, getPositionFit } from "./formations";
 import { choice, createId, type RandomSource } from "./random";
 import type {
+  CountryCode,
+  DraftMode,
   DraftPick,
   DraftState,
   FormationId,
   LineupSlot,
   Player,
+  RerollMode,
   RolledSquad,
   TeamLineup,
 } from "./types";
 
-export function createDraftState(formationId: FormationId): DraftState {
+export function getRerollLimit(draftMode: DraftMode = "classic") {
+  return draftMode === "memory" ? 1 : 3;
+}
+
+export function createDraftState(formationId: FormationId, draftMode: DraftMode = "classic"): DraftState {
   return {
     formationId,
     picks: [],
-    skipsRemaining: 3,
+    rerollsRemaining: getRerollLimit(draftMode),
     completed: false,
   };
 }
@@ -28,8 +35,15 @@ export function getOpenSlots(state: DraftState) {
 export function rollSquad(
   excludedPlayerIds: string[] = [],
   random: RandomSource = Math.random,
+  filters: { year?: number; excludeCountryCode?: CountryCode; excludeSquadId?: string } = {},
 ): RolledSquad {
-  const selectedSquad = choice(squads, random);
+  const candidateSquads = squads.filter((squad) => {
+    if (filters.year && squad.year !== filters.year) return false;
+    if (filters.excludeCountryCode && squad.countryCode === filters.excludeCountryCode) return false;
+    if (filters.excludeSquadId && squad.id === filters.excludeSquadId) return false;
+    return true;
+  });
+  const selectedSquad = choice(candidateSquads.length > 0 ? candidateSquads : squads, random);
   const country = getCountry(selectedSquad.countryCode) ?? countries[0];
   const excluded = new Set(excludedPlayerIds);
   const availablePlayers = getSquadPlayers(selectedSquad.id).filter(
@@ -42,6 +56,52 @@ export function rollSquad(
     squad: selectedSquad,
     players: availablePlayers.length > 0 ? availablePlayers : getSquadPlayers(selectedSquad.id),
     rolledAt: new Date().toISOString(),
+  };
+}
+
+export function canRerollSameTournament(state: DraftState) {
+  if (!state.currentRoll) {
+    return false;
+  }
+
+  return squads.some(
+    (squad) => squad.year === state.currentRoll?.squad.year && squad.countryCode !== state.currentRoll.country.code,
+  );
+}
+
+export function rerollCurrentSquad(
+  state: DraftState,
+  mode: RerollMode = "any",
+  random: RandomSource = Math.random,
+): DraftState {
+  if (!state.currentRoll) {
+    throw new Error("Roll a squad before using a reroll.");
+  }
+
+  if (state.rerollsRemaining <= 0) {
+    throw new Error("No rerolls remaining.");
+  }
+
+  if (mode === "same-year" && !canRerollSameTournament(state)) {
+    throw new Error("No other nation is available for this tournament year.");
+  }
+
+  const taken = state.picks.map((pick) => pick.playerId);
+  const currentRoll = rollSquad(
+    taken,
+    random,
+    mode === "same-year"
+      ? {
+          year: state.currentRoll.squad.year,
+          excludeCountryCode: state.currentRoll.country.code,
+        }
+      : { excludeSquadId: state.currentRoll.squadId },
+  );
+
+  return {
+    ...state,
+    currentRoll,
+    rerollsRemaining: state.rerollsRemaining - 1,
   };
 }
 
@@ -82,7 +142,7 @@ export function makeDraftPick(
     : findBestSlotForPlayer(player, openSlots)?.slot;
 
   if (!selectedSlot) {
-    throw new Error("Selected slot is not open.");
+    throw new Error(slotId ? "Selected slot is not open." : "No compatible open slot for this player.");
   }
 
   const fit = getPositionFit(player, selectedSlot);
@@ -109,18 +169,6 @@ export function makeDraftPick(
       currentRoll: undefined,
       completed: nextPicks.length >= getFormation(state.formationId).slots.length,
     },
-  };
-}
-
-export function skipCurrentRoll(state: DraftState): DraftState {
-  if (state.skipsRemaining <= 0) {
-    throw new Error("No skips remaining.");
-  }
-
-  return {
-    ...state,
-    skipsRemaining: state.skipsRemaining - 1,
-    currentRoll: undefined,
   };
 }
 

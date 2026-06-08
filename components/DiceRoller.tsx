@@ -8,10 +8,11 @@ interface DiceRollerProps {
   roll?: RolledSquad;
   rolling?: boolean;
   disabled?: boolean;
+  buttonLabel?: string;
   onRoll: () => void;
 }
 
-export function DiceRoller({ roll, rolling = false, disabled = false, onRoll }: DiceRollerProps) {
+export function DiceRoller({ roll, rolling = false, disabled = false, buttonLabel = "Roll", onRoll }: DiceRollerProps) {
   return (
     <div className="glass rounded-lg p-4">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -43,7 +44,7 @@ export function DiceRoller({ roll, rolling = false, disabled = false, onRoll }: 
           type="button"
         >
           <Dices aria-hidden className="h-5 w-5" />
-          Roll
+          {buttonLabel}
         </button>
       </div>
     </div>

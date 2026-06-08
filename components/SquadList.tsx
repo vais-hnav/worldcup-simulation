@@ -35,22 +35,32 @@ export function SquadList({
       .filter((item) => item.canAssign)
       .sort((left, right) => right.fit - left.fit)[0];
 
-    return fit ? `${Math.round(fit.fit * 100)}% fit` : "No fit";
+    return fit;
   }
 
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      {roll.players.map((player) => (
-        <PlayerCard
-          country={roll.country}
-          disabled={disabled.has(player.id) || openSlots.length === 0}
-          fitLabel={bestFit(player)}
-          hiddenRating={hiddenRatings}
-          key={player.id}
-          onPick={onPick}
-          player={player}
-        />
-      ))}
+      {roll.players.map((player) => {
+        const fit = bestFit(player);
+        const alreadyPicked = disabled.has(player.id);
+        const noOpenSlot = openSlots.length === 0;
+        const noFit = !fit;
+
+        return (
+          <PlayerCard
+            country={roll.country}
+            disabled={alreadyPicked || noOpenSlot || noFit}
+            disabledReason={
+              alreadyPicked ? "Already drafted" : noOpenSlot ? "XI complete" : noFit ? "No compatible open slot" : undefined
+            }
+            fitLabel={fit ? `${Math.round(fit.fit * 100)}% fit` : "No fit"}
+            hiddenRating={hiddenRatings}
+            key={player.id}
+            onPick={onPick}
+            player={player}
+          />
+        );
+      })}
     </div>
   );
 }

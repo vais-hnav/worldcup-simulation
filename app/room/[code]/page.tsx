@@ -12,7 +12,7 @@ import { RoomLobby } from "@/components/RoomLobby";
 import { buildLineup } from "@/lib/game/draft";
 import { createSocket, type RealtimeClient } from "@/lib/socket/client";
 import { useSessionStore } from "@/lib/stores/session-store";
-import type { MatchResult, MatchTimelineEvent, RoomPlayerState, RoomState } from "@/lib/game/types";
+import type { MatchResult, MatchTimelineEvent, RerollMode, RoomPlayerState, RoomState } from "@/lib/game/types";
 
 type RoomAck<T = RoomState> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -32,6 +32,7 @@ export default function RoomPage() {
   const [error, setError] = useState("");
   const [joining, setJoining] = useState(false);
   const [connected, setConnected] = useState(false);
+  const [simulationComplete, setSimulationComplete] = useState(false);
 
   useEffect(() => {
     function onConnect() {
@@ -52,6 +53,7 @@ export default function RoomPage() {
 
     function onMatchComplete(payload: unknown) {
       const result = payload as MatchResult;
+      setSimulationComplete(false);
       setMatchResult(result);
       setRoom((current) => (current ? { ...current, currentPhase: "results", matchResult: result } : current));
     }
@@ -95,6 +97,7 @@ export default function RoomPage() {
       setPlayerId(response.data.playerId);
       setRoom(response.data.room);
       setMatchResult(response.data.room.matchResult);
+      setSimulationComplete(false);
     });
   }
 
@@ -124,6 +127,8 @@ export default function RoomPage() {
   const currentPlayer = getCurrentPlayer(room, playerId);
   const opponent = getOpponent(room, playerId);
   const visibleResult = matchResult ?? room?.matchResult;
+  const duelDisabledPlayerIds =
+    room?.settings.draftMode === "duel" ? opponent?.draftState.picks.map((pick) => pick.playerId) ?? [] : [];
   const home = room?.host?.draftState.completed ? buildLineup(room.host.username, room.host.draftState) : undefined;
   const away = room?.guest?.draftState.completed ? buildLineup(room.guest.username, room.guest.draftState) : undefined;
 
@@ -178,11 +183,12 @@ export default function RoomPage() {
             {room.currentPhase === "draft" && currentPlayer ? (
               <DraftBoard
                 disabled={currentPlayer.draftState.completed}
+                disabledPlayerIds={duelDisabledPlayerIds}
                 draftState={currentPlayer.draftState}
                 hiddenRatings={room.settings.draftMode === "memory"}
                 onPick={(playerId, slotId) => emitRoomEvent("draft:pick", { playerId, slotId })}
+                onReroll={(mode: RerollMode) => emitRoomEvent("draft:reroll", { mode })}
                 onRoll={() => emitRoomEvent("draft:roll")}
-                onSkip={() => emitRoomEvent("draft:skip")}
                 opponentSlot={<OpponentProgress opponent={opponent} />}
                 title={`${currentPlayer.username} XI`}
               />
@@ -194,14 +200,16 @@ export default function RoomPage() {
 
             {visibleResult ? (
               <>
-                <ResultCard
-                  homeLineup={home}
-                  awayLineup={away}
-                  onRematch={() => emitRoomEvent("room:reset")}
-                  result={visibleResult}
-                  roomCode={room.roomCode}
-                />
-                <MatchSimulator result={visibleResult} />
+                <MatchSimulator result={visibleResult} onRevealComplete={() => setSimulationComplete(true)} />
+                {simulationComplete ? (
+                  <ResultCard
+                    homeLineup={home}
+                    awayLineup={away}
+                    onRematch={() => emitRoomEvent("room:reset")}
+                    result={visibleResult}
+                    roomCode={room.roomCode}
+                  />
+                ) : null}
               </>
             ) : null}
 

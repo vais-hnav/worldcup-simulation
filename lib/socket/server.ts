@@ -1,8 +1,8 @@
 import type { Server as HttpServer } from "node:http";
 import { Server as SocketServer, type Socket } from "socket.io";
-import { buildLineup, createDraftState, makeDraftPick, rollSquad, skipCurrentRoll } from "../game/draft";
+import { buildLineup, createDraftState, makeDraftPick, rerollCurrentSquad, rollSquad } from "../game/draft";
 import { simulateMatch } from "../game/simulation";
-import type { DraftPick, RoomPlayerState, RoomSettings, RoomState } from "../game/types";
+import type { DraftPick, RerollMode, RoomPlayerState, RoomSettings, RoomState } from "../game/types";
 
 type Ack<T> = (response: { ok: true; data: T } | { ok: false; error: string }) => void;
 
@@ -44,7 +44,7 @@ function createRoomPlayer(
     role,
     connected: true,
     ready: false,
-    draftState: createDraftState(settings.formationId),
+    draftState: createDraftState(settings.formationId, settings.draftMode),
   };
 }
 
@@ -279,6 +279,10 @@ export function attachSocketServer(httpServer: HttpServer) {
           throw new Error("Draft is not active.");
         }
 
+        if (identity.player.draftState.currentRoll) {
+          throw new Error("Pick from the current roll or use a reroll.");
+        }
+
         const taken = identity.player.draftState.picks.map((pick) => pick.playerId);
         identity.player.draftState = {
           ...identity.player.draftState,
@@ -336,7 +340,7 @@ export function attachSocketServer(httpServer: HttpServer) {
       },
     );
 
-    socket.on("draft:skip", (ack?: Ack<RoomState>) => {
+    function rerollDraft(payload: { mode?: RerollMode } | undefined, ack?: Ack<RoomState>) {
       try {
         const identity = getPlayerBySocket(socket);
 
@@ -344,13 +348,16 @@ export function attachSocketServer(httpServer: HttpServer) {
           throw new Error("Join a room first.");
         }
 
-        identity.player.draftState = skipCurrentRoll(identity.player.draftState);
+        identity.player.draftState = rerollCurrentSquad(identity.player.draftState, payload?.mode ?? "any");
         ack?.({ ok: true, data: sanitizeRoom(identity.room, identity.player.id) });
         emitRoom(io, identity.room);
       } catch (error) {
-        ack?.({ ok: false, error: error instanceof Error ? error.message : "Could not skip." });
+        ack?.({ ok: false, error: error instanceof Error ? error.message : "Could not reroll." });
       }
-    });
+    }
+
+    socket.on("draft:reroll", rerollDraft);
+    socket.on("draft:skip", (ack?: Ack<RoomState>) => rerollDraft(undefined, ack));
 
     socket.on("match:start", (ack?: Ack<RoomState>) => {
       try {
@@ -381,12 +388,12 @@ export function attachSocketServer(httpServer: HttpServer) {
 
         if (room.host) {
           room.host.ready = false;
-          room.host.draftState = createDraftState(room.settings.formationId);
+          room.host.draftState = createDraftState(room.settings.formationId, room.settings.draftMode);
         }
 
         if (room.guest) {
           room.guest.ready = false;
-          room.guest.draftState = createDraftState(room.settings.formationId);
+          room.guest.draftState = createDraftState(room.settings.formationId, room.settings.draftMode);
         }
 
         ack?.({ ok: true, data: sanitizeRoom(room, identity.player.id) });

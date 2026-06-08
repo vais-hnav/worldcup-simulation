@@ -10,7 +10,7 @@ export function GET() {
       "player:ready",
       "draft:roll",
       "draft:pick",
-      "draft:skip",
+      "draft:reroll",
       "draft:complete",
       "match:start",
       "match:timeline",

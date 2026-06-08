@@ -1,9 +1,10 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { SkipForward } from "lucide-react";
-import { getOpenSlots } from "@/lib/game/draft";
+import { RotateCcw, Shuffle } from "lucide-react";
+import { canRerollSameTournament, getOpenSlots } from "@/lib/game/draft";
 import { getFormation } from "@/lib/game/formations";
+import type { RerollMode } from "@/lib/game/types";
 import type { DraftState } from "@/lib/game/types";
 import { DiceRoller } from "@/components/DiceRoller";
 import { PitchLineup } from "@/components/PitchLineup";
@@ -15,9 +16,10 @@ interface DraftBoardProps {
   hiddenRatings?: boolean;
   opponentSlot?: React.ReactNode;
   disabled?: boolean;
+  disabledPlayerIds?: string[];
   onRoll: () => void;
   onPick: (playerId: string, slotId?: string) => void;
-  onSkip: () => void;
+  onReroll: (mode: RerollMode) => void;
 }
 
 export function DraftBoard({
@@ -26,13 +28,16 @@ export function DraftBoard({
   hiddenRatings = false,
   opponentSlot,
   disabled = false,
+  disabledPlayerIds = [],
   onRoll,
   onPick,
-  onSkip,
+  onReroll,
 }: DraftBoardProps) {
   const openSlots = getOpenSlots(draftState);
   const formation = getFormation(draftState.formationId);
-  const pickedIds = draftState.picks.map((pick) => pick.playerId);
+  const pickedIds = [...draftState.picks.map((pick) => pick.playerId), ...disabledPlayerIds];
+  const canUseReroll = !disabled && !draftState.completed && Boolean(draftState.currentRoll) && draftState.rerollsRemaining > 0;
+  const sameTournamentAvailable = canRerollSameTournament(draftState);
 
   return (
     <div className="grid gap-5 xl:grid-cols-[420px_1fr]">
@@ -68,7 +73,8 @@ export function DraftBoard({
       </div>
       <div className="space-y-5">
         <DiceRoller
-          disabled={disabled || draftState.completed}
+          buttonLabel={draftState.currentRoll ? "Pick first" : "Roll"}
+          disabled={disabled || draftState.completed || Boolean(draftState.currentRoll)}
           onRoll={onRoll}
           roll={draftState.currentRoll}
         />
@@ -77,18 +83,30 @@ export function DraftBoard({
             <p className="text-sm text-slate-300">
               {draftState.completed
                 ? "XI complete. Waiting for kickoff."
-                : `${openSlots.length} slots open · ${draftState.skipsRemaining} skips left`}
+                : `${openSlots.length} slots open · ${draftState.rerollsRemaining} rerolls left`}
             </p>
           </div>
-          <button
-            className="inline-flex items-center gap-2 rounded-lg border border-white/14 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10 disabled:opacity-50"
-            disabled={disabled || draftState.skipsRemaining <= 0 || !draftState.currentRoll || draftState.completed}
-            onClick={onSkip}
-            type="button"
-          >
-            <SkipForward aria-hidden className="h-4 w-4" />
-            Skip
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="inline-flex items-center gap-2 rounded-lg border border-white/14 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={!canUseReroll}
+              onClick={() => onReroll("any")}
+              type="button"
+            >
+              <Shuffle aria-hidden className="h-4 w-4" />
+              Reroll any
+            </button>
+            <button
+              className="inline-flex items-center gap-2 rounded-lg border border-white/14 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={!canUseReroll || !sameTournamentAvailable}
+              onClick={() => onReroll("same-year")}
+              title={sameTournamentAvailable ? "Same tournament year, different nation" : "No other nation for this year"}
+              type="button"
+            >
+              <RotateCcw aria-hidden className="h-4 w-4" />
+              Same year
+            </button>
+          </div>
         </div>
         <motion.div layout>
           <SquadList

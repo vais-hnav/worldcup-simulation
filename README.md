@@ -19,10 +19,11 @@ World XI Clash is an original football draft simulator inspired by the broad rol
 - Landing page with stadium, pitch, flags, trophy silhouette, dice, and neon scoreboard
 - Solo Draft with a four-match cup-run simulation
 - Local Demo Mode for two players drafting sequentially in one browser
-- Friend 1v1 rooms with short room codes, reconnect by username, lobby readiness, independent drafts, hidden opponent picks, skips, and match start
+- Friend 1v1 rooms with short room codes, reconnect by username, lobby readiness, independent drafts, hidden opponent picks, rerolls, and match start
 - Draft modes: Classic, Memory, Draft Duel
+- Rerolls: Classic/Draft Duel get 3, Memory gets 1; a same-year reroll keeps the tournament year and switches nation when another squad is available
 - Formations: 4-3-3, 4-4-2, 4-2-3-1, 3-5-2, 5-3-2, 4-2-4
-- Result screen with score, xG, possession, cards, MVP, pitch XIs, share/copy, rematch, and downloadable poster card
+- Match reveal that animates over roughly 15-25 seconds before showing the final score, xG, possession, MVP, pitch XIs, share/copy, rematch, and downloadable poster card
 
 ## Setup
 
