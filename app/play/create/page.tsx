@@ -4,19 +4,14 @@ import { motion } from "framer-motion";
 import { ArrowLeft, Loader2, Lock, Radio, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { FormationSelector } from "@/components/FormationSelector";
-import { createSocket } from "@/lib/socket/client";
+import { createRealtimeRoom } from "@/lib/socket/client";
 import { useSessionStore } from "@/lib/stores/session-store";
-import type { DraftMode, FormationId, MatchMode, RoomSettings, RoomState } from "@/lib/game/types";
-
-type CreateAck =
-  | { ok: true; data: { room: RoomState; playerId: string } }
-  | { ok: false; error: string };
+import type { DraftMode, FormationId, MatchMode, RoomSettings } from "@/lib/game/types";
 
 export default function CreateRoomPage() {
   const router = useRouter();
-  const socket = useMemo(() => createSocket(), []);
   const setUsername = useSessionStore((state) => state.setUsername);
   const setRoomCode = useSessionStore((state) => state.setRoomCode);
   const setPlayerId = useSessionStore((state) => state.setPlayerId);
@@ -29,7 +24,7 @@ export default function CreateRoomPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  function createRoom() {
+  async function createRoom() {
     setError("");
 
     if (!name.trim()) {
@@ -46,19 +41,18 @@ export default function CreateRoomPage() {
       timerSeconds: timerSeconds || undefined,
     };
 
-    socket.emit("room:create", { username: name, settings }, (response: CreateAck) => {
+    try {
+      const response = await createRealtimeRoom(name, settings);
       setLoading(false);
 
-      if (!response.ok) {
-        setError(response.error);
-        return;
-      }
-
       setUsername(name.trim());
-      setRoomCode(response.data.room.roomCode);
-      setPlayerId(response.data.playerId);
-      router.push(`/room/${response.data.room.roomCode}`);
-    });
+      setRoomCode(response.room.roomCode);
+      setPlayerId(response.playerId);
+      router.push(`/room/${response.room.roomCode}`);
+    } catch (createError) {
+      setLoading(false);
+      setError(createError instanceof Error ? createError.message : "Could not create room.");
+    }
   }
 
   return (

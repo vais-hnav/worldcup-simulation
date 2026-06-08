@@ -4,14 +4,13 @@ import { ArrowLeft, Loader2, RotateCcw, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import type { Socket } from "socket.io-client";
 import { DraftBoard } from "@/components/DraftBoard";
 import { MatchSimulator } from "@/components/MatchSimulator";
 import { OpponentProgress } from "@/components/OpponentProgress";
 import { ResultCard } from "@/components/ResultCard";
 import { RoomLobby } from "@/components/RoomLobby";
 import { buildLineup } from "@/lib/game/draft";
-import { createSocket } from "@/lib/socket/client";
+import { createSocket, type RealtimeClient } from "@/lib/socket/client";
 import { useSessionStore } from "@/lib/stores/session-store";
 import type { MatchResult, MatchTimelineEvent, RoomPlayerState, RoomState } from "@/lib/game/types";
 
@@ -20,7 +19,7 @@ type RoomAck<T = RoomState> = { ok: true; data: T } | { ok: false; error: string
 export default function RoomPage() {
   const params = useParams<{ code: string }>();
   const code = params.code?.toUpperCase();
-  const socket = useMemo(() => createSocket(), []);
+  const socket = useMemo(() => createSocket(code), [code]);
   const storedUsername = useSessionStore((state) => state.username);
   const setUsername = useSessionStore((state) => state.setUsername);
   const setRoomCode = useSessionStore((state) => state.setRoomCode);
@@ -43,21 +42,32 @@ export default function RoomPage() {
       setConnected(false);
     }
 
-    socket.on("connect", onConnect);
-    socket.on("disconnect", onDisconnect);
-    socket.on("room:update", setRoom);
-    socket.on("match:timeline", setTimeline);
-    socket.on("match:complete", (result: MatchResult) => {
+    function onRoomUpdate(payload: unknown) {
+      setRoom(payload as RoomState);
+    }
+
+    function onTimeline(payload: unknown) {
+      setTimeline(payload as MatchTimelineEvent[]);
+    }
+
+    function onMatchComplete(payload: unknown) {
+      const result = payload as MatchResult;
       setMatchResult(result);
       setRoom((current) => (current ? { ...current, currentPhase: "results", matchResult: result } : current));
-    });
+    }
+
+    socket.on("connect", onConnect);
+    socket.on("disconnect", onDisconnect);
+    socket.on("room:update", onRoomUpdate);
+    socket.on("match:timeline", onTimeline);
+    socket.on("match:complete", onMatchComplete);
 
     return () => {
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
-      socket.off("room:update", setRoom);
-      socket.off("match:timeline", setTimeline);
-      socket.off("match:complete");
+      socket.off("room:update", onRoomUpdate);
+      socket.off("match:timeline", onTimeline);
+      socket.off("match:complete", onMatchComplete);
       socket.disconnect();
     };
   }, [socket]);
@@ -69,10 +79,10 @@ export default function RoomPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, storedUsername, room, joining, socket]);
 
-  function joinRoom(activeSocket: Socket, username: string) {
+  function joinRoom(activeSocket: RealtimeClient, username: string) {
     setJoining(true);
     setError("");
-    activeSocket.emit("room:join", { roomCode: code, username }, (response: RoomAck<{ room: RoomState; playerId: string }>) => {
+    activeSocket.emit("room:join", { username }, (response: RoomAck<{ room: RoomState; playerId: string }>) => {
       setJoining(false);
 
       if (!response.ok) {

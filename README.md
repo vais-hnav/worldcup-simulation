@@ -7,7 +7,8 @@ World XI Clash is an original football draft simulator inspired by the broad rol
 - Next.js 15 App Router, React, TypeScript strict mode
 - Tailwind CSS 4
 - Framer Motion
-- Socket.IO realtime rooms
+- Cloudflare Worker + Durable Object realtime rooms for production
+- Legacy local Socket.IO room server kept as a development/reference fallback
 - Zustand guest session persistence
 - PostgreSQL-ready Prisma schema
 - Node test runner via `tsx`
@@ -33,13 +34,20 @@ pnpm dev
 
 Open `http://localhost:3000`.
 
-The default `pnpm dev` command starts a custom Next.js server with Socket.IO attached. `pnpm dev:next` runs plain `next dev`, which is useful for UI-only work but does not provide realtime rooms.
+The default `pnpm dev` command starts the original local Node server and is fine for UI and solo work. For create/join room realtime parity, use:
+
+```bash
+pnpm cf:preview
+```
+
+The Cloudflare preview runs the OpenNext Worker bundle and the Durable Object WebSocket room server.
 
 ## Environment
 
 ```bash
 DATABASE_URL="postgresql://postgres:postgres@localhost:5432/world_xi_clash?schema=public"
-NEXT_PUBLIC_SOCKET_URL="http://localhost:3000"
+# Optional. Leave unset for same-origin Cloudflare Workers.
+NEXT_PUBLIC_REALTIME_URL="https://your-realtime-worker.example.com"
 PORT=3000
 ```
 
@@ -105,13 +113,32 @@ pnpm exec next build
 
 Current unit tests cover formation size, goalkeeper-only rules, flexible position penalties, deterministic simulation, and strength buckets.
 
-## Deployment Notes
+## Cloudflare Deployment
 
-For realtime 1v1, deploy the custom Node server (`pnpm start`) to Railway, Render, Fly.io, or another Node host that supports persistent WebSocket connections.
+This repo is configured for Cloudflare Workers with OpenNext and Durable Objects.
 
-Vercel serverless deployments are fine for the UI and API routes, but Socket.IO rooms should run on a persistent Node backend. If you split frontend and backend, set `NEXT_PUBLIC_SOCKET_URL` to the Socket.IO server origin.
+```bash
+pnpm cf:build
+pnpm cf:deploy
+```
 
-Rooms are currently in-memory for guest-session MVP speed. For production persistence across restarts or multiple instances, store room state in PostgreSQL/Redis and use the Prisma models already included here.
+Cloudflare files:
+
+- `wrangler.jsonc`: Worker name, OpenNext assets, Durable Object binding, and migration
+- `open-next.config.ts`: OpenNext Cloudflare adapter config
+- `custom-worker.ts`: wraps the generated OpenNext Worker and handles `/realtime/create` plus `/ws/:roomCode`
+
+For automatic deployments on push, connect the repository to **Workers Builds** in Cloudflare:
+
+- Worker name: `worldcup-simulation`
+- Git repository: `vais-hnav/worldcup-simulation`
+- Production branch: `main`
+- Build command: `pnpm install --frozen-lockfile && pnpm cf:build`
+- Deploy command: `pnpm exec wrangler deploy --x-autoconfig=false`
+
+Cloudflare Workers Builds will then run on each push to `main`.
+
+The older Node + Socket.IO server remains for local fallback/reference, but production realtime is Cloudflare Durable Objects.
 
 ## Preview Descriptions
 

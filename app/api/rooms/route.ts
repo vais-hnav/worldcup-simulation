@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 export function GET() {
   return NextResponse.json({
     status: "ok",
-    transport: "socket.io",
+    transport: "cloudflare-durable-object-websocket",
     events: [
       "room:create",
       "room:join",
